@@ -50,5 +50,5 @@ jobs:
         run: |
           dotnet tool install -g vpk --version 1.2.161
           vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
-          vpk pack --runtime win-64x --packId ZliczanieReportow --packVersion ${{ steps.ver.outputs.version }} --packDir publish --mainExe ZliczanieReportow.exe --packTitle "Zliczanie Reportów" --packAuthors UncleWlad --icon src/ZliczanieReportow/Assets/ikona.ico --releaseNotes CHANGELOG.md
+          vpk pack --runtime win-x64 --packId ZliczanieReportow --packVersion ${{ steps.ver.outputs.version }} --packDir publish --mainExe ZliczanieReportow.exe --packTitle "Zliczanie Reportów" --packAuthors UncleWlad --icon src/ZliczanieReportow/Assets/ikona.ico --releaseNotes CHANGELOG.md
           vpk upload github --repoUrl https://github.com/${{ github.repository }} --publish --releaseName "Zliczanie Reportów ${{ steps.ver.outputs.version }}" --tag v${{ steps.ver.outputs.version }} --token ${{ secrets.GITHUB_TOKEN }}
