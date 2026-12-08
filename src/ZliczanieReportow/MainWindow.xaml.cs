@@ -52,7 +52,7 @@ public partial class MainWindow : Window
         Autostart.RefreshPathIfEnabled();
         RefreshAutostartButton();
 
-        _tray = CreateTrayIcon();
+        _tray = CreateTray();
         SingleInstance.ListenForShowRequests(() => Dispatcher.Invoke(ShowFromTray));
 
         _scanTimer.Tick += async (_, _) => await ScanAsync();
@@ -239,7 +239,7 @@ public partial class MainWindow : Window
             if (_notifiedVersion != version && !IsVisible)
             {
                 _tray.ShowBalloonTip(8000, "Dostępna aktualizacja",
-                    $"Zliczanie Reportów {version} – kliknij, żeby zaktualizować.", Forms.ToolTipIcon.Info);
+                    $"Zliczanie Reportów {version} – kliknij, żeby zaktualizować.", Forms.ToolTip.Info);
             }
             _notifiedVersion = version;
         }
@@ -288,7 +288,7 @@ public partial class MainWindow : Window
 
     // ==================== ZASOBNIK (TRAY) ====================
 
-    private Forms.NotifyIcon CreateTrayIcon()
+        private Forms.NotifyIcon CreateTrayIcon()
     {
         var icon = new Forms.NotifyIcon
         {
@@ -301,11 +301,15 @@ public partial class MainWindow : Window
         icon.ContextMenuStrip.Items.Add("Sprawdź aktualizacje", null, async (_, _) => { ShowFromTray(); await CheckForUpdatesAsync(true); });
         icon.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
         icon.ContextMenuStrip.Items.Add("Zamknij całkowicie", null, (_, _) => ExitApp());
-        icon.DoubleClick += (_, _) => ShowFromTray();
+        // Jedno kliknięcie lewym przyciskiem pokazuje okno (prawy przycisk = menu)
+        icon.MouseClick += (_, e) =>
+        {
+            if (e.Button == Forms.MouseButtons.Left) ShowFromTray();
+        };
         icon.BalloonTipClicked += (_, _) => ShowFromTray();
         return icon;
     }
-
+    
     private void ShowFromTray()
     {
         Show();
