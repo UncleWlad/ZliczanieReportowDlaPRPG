@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>ZliczanieReportow</AssemblyName>
+    <RootNamespace>ZliczanieReportow</RootNamespace>
+    <StartupObject>ZliczanieReportow.Program</StartupObject>
+    <ApplicationIcon>Assets\ikona.ico</ApplicationIcon>
+    <Product>Zliczanie Reportów</Product>
+    <Authors>UncleWlad</Authors>
+
+    <!-- Wersja: przy wydaniu przez GitHub Actions nadpisywana automatycznie z taga (np. v2.0.1 -> 2.0.1) -->
+    <Version>2.0.0</Version>
+
+    <!-- Repozytorium z aktualizacjami. GitHub Actions ustawia to samo (-p:GitHubRepo=...),
+         więc ręcznie zmieniasz tylko jeśli budujesz wydanie u siebie. -->
+    <GitHubRepo Condition="'$(GitHubRepo)' == ''">https://github.com/TWOJ_NICK/ZliczanieReportow</GitHubRepo>
+  </PropertyGroup>
+
+  <!-- Velopack wymaga własnej metody Main, więc App.xaml nie generuje swojej -->
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="GitHubRepo" Value="$(GitHubRepo)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\ikona.ico" />
+  </ItemGroup>
+
+</Project>

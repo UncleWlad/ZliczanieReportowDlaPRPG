@@ -1,0 +1,48 @@
+# Automatyczne wydanie nowej wersji.
+# Wystarczy wypchnąć tag, np.:  git tag v2.0.1  &&  git push origin v2.0.1
+# GitHub sam zbuduje aplikację, zrobi instalator i paczkę aktualizacji,
+# a wszyscy użytkownicy dostaną powiadomienie w aplikacji.
+
+name: Wydanie
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Pobierz kod
+        uses: actions/checkout@v4
+
+      - name: Zainstaluj .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Odczytaj wersję z taga
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Zbuduj aplikację
+        run: >
+          dotnet publish src/ZliczanieReportow/ZliczanieReportow.csproj
+          -c Release -r win-x64 --self-contained true
+          -o publish
+          -p:Version=${{ steps.ver.outputs.version }}
+          -p:GitHubRepo=https://github.com/${{ github.repository }}
+
+      - name: Spakuj i opublikuj (Velopack)
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+          vpk pack --packId ZliczanieReportow --packVersion ${{ steps.ver.outputs.version }} --packDir publish --mainExe ZliczanieReportow.exe --packTitle "Zliczanie Reportów" --packAuthors UncleWlad --icon src/ZliczanieReportow/Assets/ikona.ico --releaseNotes CHANGELOG.md
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --publish --releaseName "Zliczanie Reportów ${{ steps.ver.outputs.version }}" --tag ${{ github.ref_name }} --token ${{ secrets.GITHUB_TOKEN }}
