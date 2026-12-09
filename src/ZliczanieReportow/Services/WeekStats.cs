@@ -21,10 +21,12 @@ public static class WeekStats
         return friday;
     }
 
-    public static List<WeekRow> Build(IEnumerable<Report> reports)
+    public static List<WeekRow> Build(IEnumerable<Report> reports, Func<string?, bool> isAdmin)
     {
         var current = WeekStart(DateTime.Now);
+        // Reporty na członków administracji w ogóle nie są liczone
         var rows = reports
+            .Where(r => !isAdmin(r.Target))
             .GroupBy(r => WeekStart(r.Timestamp))
             .Select(g => new WeekRow(g.Key, g.Count(r => r.Accepted), g.Count(r => !r.Accepted), g.Key == current))
             .ToList();
