@@ -6,7 +6,8 @@ using Microsoft.Data.Sqlite;
 
 namespace ZliczanieReportow.Services;
 
-public record Report(DateTime Timestamp, bool Accepted);
+/// <summary>Jeden report. Target = nick osoby, na którą był report (null dla starych wpisów).</summary>
+public record Report(DateTime Timestamp, bool Accepted, string? Target = null);
 
 /// <summary>
 /// Ta sama baza co w starej wersji (%APPDATA%\ZliczanieReportow\zliczanie.db),
@@ -33,9 +34,30 @@ public static class Database
             Exec(conn, "PRAGMA journal_mode=WAL;");
             Exec(conn, "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);");
             Exec(conn, "CREATE TABLE IF NOT EXISTS reports (timestamp TEXT, typ TEXT, UNIQUE(timestamp, typ));");
+            // v2.1: nick osoby, na którą był report
+            if (!HasColumn(conn, "reports", "target"))
+                Exec(conn, "ALTER TABLE reports ADD COLUMN target TEXT;");
             _initialized = true;
         }
         return conn;
+    }
+
+    private static bool HasColumn(SqliteConnection conn, string table, string column)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"PRAGMA table_info({table});";
+        using var rd = cmd.ExecuteReader();
+        while (rd.Read())
+            if (string.Equals(rd.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    private static long Count(SqliteConnection conn, SqliteTransaction tx)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT COUNT(*) FROM reports";
+        return (long)(cmd.ExecuteScalar() ?? 0L);
     }
 
     private static void Exec(SqliteConnection conn, string sql)
@@ -77,7 +99,10 @@ public static class Database
         }
     }
 
-    /// <summary>Dodaje reporty, pomija duplikaty. Zwraca liczbę faktycznie dodanych.</summary>
+    /// <summary>
+    /// Dodaje reporty, pomija duplikaty. Starym wpisom (bez nicku) uzupełnia nick, jeśli jest w logach.
+    /// Zwraca liczbę faktycznie dodanych nowych reportów.
+    /// </summary>
     public static int AddReports(IReadOnlyCollection<Report> reports)
     {
         if (reports.Count == 0) return 0;
@@ -85,20 +110,26 @@ public static class Database
         {
             using var conn = Open();
             using var tx = conn.BeginTransaction();
+            long before = Count(conn, tx);
             using var cmd = conn.CreateCommand();
             cmd.Transaction = tx;
-            cmd.CommandText = "INSERT OR IGNORE INTO reports (timestamp, typ) VALUES ($t, $y)";
+            cmd.CommandText =
+                "INSERT INTO reports (timestamp, typ, target) VALUES ($t, $y, $g) " +
+                "ON CONFLICT(timestamp, typ) DO UPDATE SET target = excluded.target " +
+                "WHERE reports.target IS NULL AND excluded.target IS NOT NULL";
             var pt = cmd.Parameters.Add("$t", SqliteType.Text);
             var py = cmd.Parameters.Add("$y", SqliteType.Text);
-            int added = 0;
+            var pg = cmd.Parameters.Add("$g", SqliteType.Text);
             foreach (var r in reports)
             {
                 pt.Value = r.Timestamp.ToString(TsFormat, CultureInfo.InvariantCulture);
                 py.Value = r.Accepted ? "przyjal" : "odrzucil";
-                added += cmd.ExecuteNonQuery();
+                pg.Value = (object?)r.Target ?? DBNull.Value;
+                cmd.ExecuteNonQuery();
             }
+            long after = Count(conn, tx);
             tx.Commit();
-            return added;
+            return (int)(after - before);
         }
     }
 
@@ -109,14 +140,14 @@ public static class Database
         {
             using var conn = Open();
             using var cmd = conn.CreateCommand();
-            cmd.CommandText = "SELECT timestamp, typ FROM reports";
+            cmd.CommandText = "SELECT timestamp, typ, target FROM reports";
             using var rd = cmd.ExecuteReader();
             while (rd.Read())
             {
                 if (DateTime.TryParseExact(rd.GetString(0), TsFormat, CultureInfo.InvariantCulture,
                         DateTimeStyles.None, out var ts))
                 {
-                    list.Add(new Report(ts, rd.GetString(1) == "przyjal"));
+                    list.Add(new Report(ts, rd.GetString(1) == "przyjal", rd.IsDBNull(2) ? null : rd.GetString(2)));
                 }
             }
         }

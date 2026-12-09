@@ -40,6 +40,8 @@ public sealed class LogScanner
 
         string phraseAccepted = $"R> {nick} przyjął zgłoszenie";
         string phraseRejected = $"R> {nick} odrzucił zgłoszenie";
+        // Przykład: R> UncleWlad przyjął zgłoszenie na palcufkarz (cl) (1725331)
+        var targetRe = new Regex(@"zgłoszenie na (\S+)", RegexOptions.CultureInvariant);
 
         IEnumerable<string> files;
         try
@@ -68,7 +70,8 @@ public sealed class LogScanner
                     if (DateTime.TryParseExact($"{m.Groups[1].Value} {m.Groups[2].Value}", "yyyy-MM-dd HH:mm:ss",
                             CultureInfo.InvariantCulture, DateTimeStyles.None, out var ts))
                     {
-                        found.Add(new Report(ts, accepted));
+                        var t = targetRe.Match(line);
+                        found.Add(new Report(ts, accepted, t.Success ? t.Groups[1].Value : null));
                     }
                 });
             }
