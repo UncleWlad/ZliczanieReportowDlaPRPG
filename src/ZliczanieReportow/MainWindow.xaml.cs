@@ -47,7 +47,6 @@ public partial class MainWindow : Window
         _folder = Database.GetSetting("log_folder", DefaultLogFolder);
         NickBox.Text = _nick;
         FolderBox.Text = _folder;
-        ExtraAdminsBox.Text = _admins.ExtraText;
         UpdateAdminStatus();
 
         // Przejście ze starej wersji w Pythonie
@@ -177,8 +176,6 @@ public partial class MainWindow : Window
 
         Database.SetSetting("nick", nick);
         Database.SetSetting("log_folder", folder);
-        _admins.SetExtra(ExtraAdminsBox.Text);
-        ExtraAdminsBox.Text = _admins.ExtraText;
         while (_scanning) await Task.Delay(100); // poczekaj, aż skończy się skan w tle
         _nick = nick;
         _folder = folder;

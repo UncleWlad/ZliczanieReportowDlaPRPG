@@ -93,10 +93,7 @@
                             Padding="12,3" FontSize="12" Margin="8,0,0,0" Content="Odśwież listę" Click="RefreshAdmins_Click" />
                     <TextBlock Foreground="{StaticResource TextDim}" VerticalAlignment="Center" Text="Administracja (z forum):" />
                     <TextBlock x:Name="AdminStatus" Margin="6,0,18,0" VerticalAlignment="Center" Text="—" />
-                    <TextBlock Foreground="{StaticResource TextDim}" VerticalAlignment="Center" Text="Dodatkowe nicki:"
-                               ToolTip="Nicki administracji, których nie ma na forum albo mają w grze inny nick. Oddziel przecinkami." />
-                    <TextBox x:Name="ExtraAdminsBox" FontSize="12" Padding="6,3" Margin="6,0,0,0"
-                             ToolTip="Oddziel przecinkami, np. Nick1, Nick2. Zapisz przyciskiem „Zapisz i przelicz”." />
+                    <Border />
                 </DockPanel>
             </Grid>
         </Border>
