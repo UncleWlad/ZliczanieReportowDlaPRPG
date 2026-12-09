@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Zliczanie Reportów | ProjectRPG"
         Icon="Assets/ikona.ico"
-        Width="940" Height="720" MinWidth="780" MinHeight="560"
+        Width="980" Height="760" MinWidth="860" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgDark}"
         Foreground="{StaticResource Text}"
@@ -58,6 +58,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Label}" Text="NICK" />
@@ -85,6 +86,18 @@
                     <Button x:Name="AutostartButton" Style="{StaticResource GhostButton}" Padding="12,3" FontSize="12"
                             Margin="8,0,0,0" Content="wyłączony" Click="Autostart_Click" />
                 </WrapPanel>
+
+                <!-- Administracja: reporty przyjęte na te osoby nie liczą się do normy -->
+                <DockPanel Grid.Row="3" Grid.ColumnSpan="4" Margin="0,12,0,0">
+                    <Button DockPanel.Dock="Right" x:Name="RefreshAdminsButton" Style="{StaticResource GhostButton}"
+                            Padding="12,3" FontSize="12" Margin="8,0,0,0" Content="Odśwież listę" Click="RefreshAdmins_Click" />
+                    <TextBlock Foreground="{StaticResource TextDim}" VerticalAlignment="Center" Text="Administracja (z forum):" />
+                    <TextBlock x:Name="AdminStatus" Margin="6,0,18,0" VerticalAlignment="Center" Text="—" />
+                    <TextBlock Foreground="{StaticResource TextDim}" VerticalAlignment="Center" Text="Dodatkowe nicki:"
+                               ToolTip="Nicki administracji, których nie ma na forum albo mają w grze inny nick. Oddziel przecinkami." />
+                    <TextBox x:Name="ExtraAdminsBox" FontSize="12" Padding="6,3" Margin="6,0,0,0"
+                             ToolTip="Oddziel przecinkami, np. Nick1, Nick2. Zapisz przyciskiem „Zapisz i przelicz”." />
+                </DockPanel>
             </Grid>
         </Border>
 
@@ -98,13 +111,13 @@
             </Border>
             <Border Style="{StaticResource Card}" Margin="5,0,5,0">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Label}" Text="TEN TYDZIEŃ – PRZYJĘTE" />
+                    <TextBlock Style="{StaticResource Label}" Text="PRZYJĘTE" />
                     <TextBlock x:Name="TileWeekAccepted" FontSize="28" FontWeight="Bold" Foreground="{StaticResource On}" Text="0" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}" Margin="5,0,5,0">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Label}" Text="TEN TYDZIEŃ – ODRZUCONE" />
+                    <TextBlock Style="{StaticResource Label}" Text="ODRZUCONE" />
                     <TextBlock x:Name="TileWeekRejected" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Off}" Text="0" />
                 </StackPanel>
             </Border>
@@ -121,8 +134,8 @@
             <DataGrid x:Name="WeeksGrid" Style="{StaticResource DarkGrid}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="TYDZIEŃ  (pt 17:30 → pt 17:30)" Binding="{Binding Label}" Width="*" />
-                    <DataGridTextColumn Header="Przyjął" Binding="{Binding Accepted}" Width="110" ElementStyle="{StaticResource CenterText}" />
-                    <DataGridTextColumn Header="Odrzucił" Binding="{Binding Rejected}" Width="110" ElementStyle="{StaticResource CenterText}" />
+                    <DataGridTextColumn Header="Przyjął" Binding="{Binding Accepted}" Width="100" ElementStyle="{StaticResource CenterText}" />
+                    <DataGridTextColumn Header="Odrzucił" Binding="{Binding Rejected}" Width="100" ElementStyle="{StaticResource CenterText}" />
                     <DataGridTextColumn Header="Razem" Binding="{Binding Total}" Width="110" ElementStyle="{StaticResource CenterText}" />
                 </DataGrid.Columns>
                 <DataGrid.RowStyle>

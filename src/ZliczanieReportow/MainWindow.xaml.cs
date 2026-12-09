@@ -19,9 +19,11 @@ public partial class MainWindow : Window
     private const string DefaultLogFolder = @"C:\Program Files (x86)\MTA San Andreas 1.6\MTA\logs";
     private static readonly TimeSpan ScanInterval = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(2);
+    private static readonly TimeSpan AdminRefreshInterval = TimeSpan.FromHours(6);
 
     private readonly LogScanner _scanner = new();
     private readonly Updater _updater = new();
+    private readonly AdminList _admins = new();
     private readonly DispatcherTimer _scanTimer = new() { Interval = ScanInterval };
     private readonly DispatcherTimer _updateTimer = new() { Interval = UpdateCheckInterval };
     private readonly Forms.NotifyIcon _tray;
@@ -45,6 +47,8 @@ public partial class MainWindow : Window
         _folder = Database.GetSetting("log_folder", DefaultLogFolder);
         NickBox.Text = _nick;
         FolderBox.Text = _folder;
+        ExtraAdminsBox.Text = _admins.ExtraText;
+        UpdateAdminStatus();
 
         // Przejście ze starej wersji w Pythonie
         if (Autostart.CleanUpLegacyPythonVersion())
@@ -57,7 +61,12 @@ public partial class MainWindow : Window
 
         _scanTimer.Tick += async (_, _) => await ScanAsync();
         _scanTimer.Start();
-        _updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync(manual: false);
+        _updateTimer.Tick += async (_, _) =>
+        {
+            await CheckForUpdatesAsync(manual: false);
+            if (_admins.UpdatedAt == null || DateTime.Now - _admins.UpdatedAt > AdminRefreshInterval)
+                await RefreshAdminsAsync(manual: false);
+        };
         _updateTimer.Start();
 
         Loaded += (_, _) => EnableDarkTitleBar();
@@ -70,6 +79,9 @@ public partial class MainWindow : Window
     {
         RefreshTable();
         await ScanAsync();
+        RefreshTable(); // pierwszy skan mógł uzupełnić nicki w starych wpisach
+        if (_admins.UpdatedAt == null || DateTime.Now - _admins.UpdatedAt > AdminRefreshInterval)
+            await RefreshAdminsAsync(manual: false);
         await Task.Delay(3000);
         await CheckForUpdatesAsync(manual: false);
     }
@@ -115,7 +127,7 @@ public partial class MainWindow : Window
     private void RefreshTable()
     {
         var reports = Database.LoadReports();
-        _rows = WeekStats.Build(reports).ToArray();
+        _rows = WeekStats.Build(reports, _admins.IsAdmin).ToArray();
         WeeksGrid.ItemsSource = _rows;
 
         var current = _rows.FirstOrDefault(r => r.IsCurrent);
@@ -123,7 +135,7 @@ public partial class MainWindow : Window
         TileWeekAccepted.Text = (current?.Accepted ?? 0).ToString();
         TileWeekRejected.Text = (current?.Rejected ?? 0).ToString();
 
-        int acc = reports.Count(r => r.Accepted), rej = reports.Count - acc;
+        int acc = _rows.Sum(r => r.Accepted), rej = _rows.Sum(r => r.Rejected);
         int weeks = _rows.Count(r => r.Total > 0);
         TotalsText.Text = $"Wszystkie: przyjął {acc}  •  odrzucił {rej}  •  razem {acc + rej}  •  tygodni: {weeks}";
         UpdateCountdown();
@@ -165,6 +177,8 @@ public partial class MainWindow : Window
 
         Database.SetSetting("nick", nick);
         Database.SetSetting("log_folder", folder);
+        _admins.SetExtra(ExtraAdminsBox.Text);
+        ExtraAdminsBox.Text = _admins.ExtraText;
         while (_scanning) await Task.Delay(100); // poczekaj, aż skończy się skan w tle
         _nick = nick;
         _folder = folder;
@@ -207,6 +221,40 @@ public partial class MainWindow : Window
         bool on = Autostart.IsEnabled;
         AutostartButton.Content = on ? "● włączony" : "● wyłączony";
         AutostartButton.Foreground = (Brush)FindResource(on ? "On" : "Off");
+    }
+
+    // ==================== ADMINISTRACJA ====================
+
+    private async Task RefreshAdminsAsync(bool manual)
+    {
+        RefreshAdminsButton.IsEnabled = false;
+        try
+        {
+            int count = await _admins.RefreshAsync();
+            RefreshTable();
+            if (manual) Info("Administracja", $"Pobrano listę z forum: {count} osób.");
+        }
+        catch (Exception ex)
+        {
+            if (manual)
+                Info("Administracja", "Nie udało się pobrać listy z forum:\n" + ex.Message +
+                                      "\n\nAplikacja dalej używa ostatnio zapisanej listy.");
+        }
+        finally
+        {
+            RefreshAdminsButton.IsEnabled = true;
+            UpdateAdminStatus();
+        }
+    }
+
+    private async void RefreshAdmins_Click(object sender, RoutedEventArgs e) => await RefreshAdminsAsync(manual: true);
+
+    private void UpdateAdminStatus()
+    {
+        AdminStatus.Text = _admins.UpdatedAt == null
+            ? "jeszcze nie pobrano"
+            : $"{_admins.ForumCount} osób  •  odświeżono {_admins.UpdatedAt:dd.MM HH:mm}";
+        AdminStatus.Foreground = (Brush)FindResource(_admins.UpdatedAt == null ? "Off" : "Text");
     }
 
     // ==================== AKTUALIZACJE ====================
