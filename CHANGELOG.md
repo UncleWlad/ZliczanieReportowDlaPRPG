@@ -1,5 +1,4 @@
 ## Co nowego
-- Nowa wersja aplikacji (C# zamiast Pythona) – szybsza i lżejsza
-- Automatyczne aktualizacje jednym kliknięciem, prosto w aplikacji
-- Kafelki z wynikami bieżącego tygodnia i licznik do końca tygodnia
-- Historia ze starej wersji przenosi się automatycznie
+- Reporty na członków administracji nie liczą się już do wyniku
+- Lista administracji pobierana automatycznie z forum (Supporter, Moderator, Administrator, Senior, RCON)
+- Możliwość ręcznego dopisania nicków administracji
