@@ -105,10 +105,14 @@ public partial class MainWindow : Window
                 return 0;
             }
 
-            int added = await Task.Run(() => Database.AddReports(_scanner.Scan(folder, nick)));
+            var (added, teamAdded) = await Task.Run(() =>
+            {
+                var (mine, team) = _scanner.Scan(folder, nick);
+                return (Database.AddReports(mine), Database.AddTeamReports(team));
+            });
             SetWatcherStatus("● liczy w tle", "On");
             LastScan.Text = DateTime.Now.ToString("HH:mm:ss");
-            if (added > 0) RefreshTable();
+            if (added > 0 || teamAdded > 0) RefreshTable();
             else UpdateCountdown();
             return added;
         }
@@ -134,10 +138,31 @@ public partial class MainWindow : Window
         TileWeekAccepted.Text = (current?.Accepted ?? 0).ToString();
         TileWeekRejected.Text = (current?.Rejected ?? 0).ToString();
 
+        UpdateShare();
+
         int acc = _rows.Sum(r => r.Accepted), rej = _rows.Sum(r => r.Rejected);
         int weeks = _rows.Count(r => r.Total > 0);
         TotalsText.Text = $"Wszystkie: przyjął {acc}  •  odrzucił {rej}  •  razem {acc + rej}  •  tygodni: {weeks}";
         UpdateCountdown();
+    }
+
+    /// <summary>Mój udział w przyjętych reportach całej administracji w bieżącym tygodniu.</summary>
+    private void UpdateShare()
+    {
+        var team = Database.LoadTeamReports(WeekStats.WeekStart(DateTime.Now))
+            .Where(r => !_admins.IsAdmin(r.Target))
+            .ToList();
+        int mine = team.Count(r => string.Equals(r.Admin, _nick, StringComparison.OrdinalIgnoreCase));
+        if (team.Count == 0)
+        {
+            TileShare.Text = "—";
+            TileShareSub.Text = "brak danych w tym tygodniu";
+        }
+        else
+        {
+            TileShare.Text = $"{100.0 * mine / team.Count:0}%";
+            TileShareSub.Text = $"{mine} z {team.Count} przyjętych";
+        }
     }
 
     private void UpdateCountdown()

@@ -99,7 +99,7 @@
         </Border>
 
         <!-- ===== KAFELKI ===== -->
-        <UniformGrid Grid.Row="3" Columns="4" Margin="0,10,0,0">
+        <UniformGrid Grid.Row="3" Columns="5" Margin="0,10,0,0">
             <Border Style="{StaticResource Card}" Margin="0,0,5,0">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Label}" Text="TEN TYDZIEŃ – RAZEM" />
@@ -116,6 +116,14 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource Label}" Text="ODRZUCONE" />
                     <TextBlock x:Name="TileWeekRejected" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Off}" Text="0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}" Margin="5,0,5,0"
+                    ToolTip="Twoje przyjęte reporty w tym tygodniu w stosunku do wszystkich przyjętych reportów administracji widocznych w Twoich logach (gdy byłeś w grze). Reporty na administrację się nie liczą.">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="MÓJ UDZIAŁ (TYDZIEŃ)" />
+                    <TextBlock x:Name="TileShare" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="—" />
+                    <TextBlock x:Name="TileShareSub" FontSize="11" Foreground="{StaticResource TextDim}" Text="" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}" Margin="5,0,0,0">
