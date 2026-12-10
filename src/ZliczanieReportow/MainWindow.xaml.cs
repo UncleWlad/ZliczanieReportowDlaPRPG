@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private bool _scanning;
     private bool _exiting;
     private bool _trayHintShown;
+    private int _hiddenTicks;
     private string? _notifiedVersion;
     private WeekRow[] _rows = Array.Empty<WeekRow>();
 
@@ -58,7 +59,12 @@ public partial class MainWindow : Window
         _tray = CreateTrayIcon();
         SingleInstance.ListenForShowRequests(() => Dispatcher.Invoke(ShowFromTray));
 
-        _scanTimer.Tick += async (_, _) => await ScanAsync();
+        _scanTimer.Tick += async (_, _) =>
+        {
+            await ScanAsync();
+            // Gdy okno jest schowane: co ~5 minut oddajemy nieużywaną pamięć systemowi
+            if (IsHiddenOrMinimized && ++_hiddenTicks % 60 == 0) TrimMemory();
+        };
         _scanTimer.Start();
         _updateTimer.Tick += async (_, _) =>
         {
@@ -69,6 +75,13 @@ public partial class MainWindow : Window
         _updateTimer.Start();
 
         Loaded += (_, _) => EnableDarkTitleBar();
+
+        // Zminimalizowanie (przycisk „–”) też zwalnia pamięć
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized)
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(TrimMemory));
+        };
 
         // Pierwszy skan i sprawdzenie aktualizacji zaraz po starcie
         _ = StartupAsync();
@@ -83,6 +96,7 @@ public partial class MainWindow : Window
             await RefreshAdminsAsync(manual: false);
         await Task.Delay(3000);
         await CheckForUpdatesAsync(manual: false);
+        if (IsHiddenOrMinimized) TrimMemory(); // start z autostartu – od razu do zasobnika
     }
 
     // ==================== SKANOWANIE ====================
@@ -380,6 +394,8 @@ public partial class MainWindow : Window
         return icon;
     }
 
+    private bool IsHiddenOrMinimized => !IsVisible || WindowState == WindowState.Minimized;
+
     private void ShowFromTray()
     {
         Show();
@@ -395,6 +411,7 @@ public partial class MainWindow : Window
             // Krzyżyk chowa okno – liczenie działa dalej w tle
             e.Cancel = true;
             Hide();
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(TrimMemory));
             if (!_trayHintShown)
             {
                 _tray.ShowBalloonTip(4000, AppInfo.Name,
@@ -422,6 +439,26 @@ public partial class MainWindow : Window
             MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
         else
             MessageBox.Show(message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
+
+    /// <summary>
+    /// Sprząta pamięć i oddaje ją systemowi. Wywoływane, gdy okno jest schowane –
+    /// wtedy aplikacja potrzebuje tylko licznika w tle.
+    /// </summary>
+    private static void TrimMemory()
+    {
+        try
+        {
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            SetProcessWorkingSetSize(me.Handle, -1, -1);
+        }
+        catch { }
     }
 
     [DllImport("dwmapi.dll")]
