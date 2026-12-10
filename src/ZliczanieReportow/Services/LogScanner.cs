@@ -16,6 +16,10 @@ public sealed class LogScanner
     private static readonly Regex TimestampRe =
         new(@"\[(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\]", RegexOptions.Compiled);
 
+    // R> Jahowski przyjął zgłoszenie na Grzesiek1 (cl) (1724909)
+    private static readonly Regex TeamRe =
+        new(@"R> (\S+) przyjął zgłoszenie na (\S+)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     private readonly Dictionary<string, long> _offsets = new(StringComparer.OrdinalIgnoreCase);
     private string _nick = "";
     private string _folder = "";
@@ -23,12 +27,17 @@ public sealed class LogScanner
     /// <summary>Zapomina pozycje w plikach – następny skan przeczyta wszystkie logi od początku.</summary>
     public void Reset() => _offsets.Clear();
 
-    public List<Report> Scan(string folder, string nick)
+    /// <summary>
+    /// Zwraca Twoje reporty (przyjęte i odrzucone) oraz wszystkie przyjęte reporty całej administracji
+    /// widoczne w logach (do liczenia Twojego udziału w %).
+    /// </summary>
+    public (List<Report> Mine, List<TeamReport> Team) Scan(string folder, string nick)
     {
         var found = new List<Report>();
+        var team = new List<TeamReport>();
         nick = nick.Trim();
         if (nick.Length == 0 || !Directory.Exists(folder))
-            return found;
+            return (found, team);
 
         // Zmiana nicku lub folderu = czytamy wszystko od nowa.
         if (nick != _nick || !string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase))
@@ -50,7 +59,7 @@ public sealed class LogScanner
         }
         catch
         {
-            return found;
+            return (found, team);
         }
 
         foreach (var path in files)
@@ -61,6 +70,19 @@ public sealed class LogScanner
             {
                 ReadNewLines(path, line =>
                 {
+                    // Przyjęte reporty wszystkich członków administracji
+                    if (line.Contains(" przyjął zgłoszenie na ", StringComparison.Ordinal))
+                    {
+                        var tm = TeamRe.Match(line);
+                        var tsm = TimestampRe.Match(line);
+                        if (tm.Success && tsm.Success && DateTime.TryParseExact(
+                                $"{tsm.Groups[1].Value} {tsm.Groups[2].Value}", "yyyy-MM-dd HH:mm:ss",
+                                CultureInfo.InvariantCulture, DateTimeStyles.None, out var tts))
+                        {
+                            team.Add(new TeamReport(tts, tm.Groups[1].Value, tm.Groups[2].Value));
+                        }
+                    }
+
                     bool accepted = line.Contains(phraseAccepted, StringComparison.Ordinal);
                     bool rejected = !accepted && line.Contains(phraseRejected, StringComparison.Ordinal);
                     if (!accepted && !rejected) return;
@@ -80,7 +102,7 @@ public sealed class LogScanner
                 // plik zablokowany / usunięty w trakcie – spróbujemy przy następnym skanie
             }
         }
-        return found;
+        return (found, team);
     }
 
     private void ReadNewLines(string path, Action<string> onLine)

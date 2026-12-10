@@ -9,6 +9,9 @@ namespace ZliczanieReportow.Services;
 /// <summary>Jeden report. Target = nick osoby, na którą był report (null dla starych wpisów).</summary>
 public record Report(DateTime Timestamp, bool Accepted, string? Target = null);
 
+/// <summary>Przyjęty report dowolnego członka administracji (z logów). Admin = kto przyjął, Target = na kogo.</summary>
+public record TeamReport(DateTime Timestamp, string Admin, string Target);
+
 /// <summary>
 /// Ta sama baza co w starej wersji (%APPDATA%\ZliczanieReportow\zliczanie.db),
 /// więc cała historia przechodzi automatycznie.
@@ -37,6 +40,7 @@ public static class Database
             // v2.1: nick osoby, na którą był report
             if (!HasColumn(conn, "reports", "target"))
                 Exec(conn, "ALTER TABLE reports ADD COLUMN target TEXT;");
+            Exec(conn, "CREATE TABLE IF NOT EXISTS team_accepted (timestamp TEXT, admin TEXT, target TEXT, UNIQUE(timestamp, admin, target));");
             _initialized = true;
         }
         return conn;
@@ -131,6 +135,54 @@ public static class Database
             tx.Commit();
             return (int)(after - before);
         }
+    }
+
+    /// <summary>Zapisuje przyjęte reporty całej administracji (pomija duplikaty). Zwraca liczbę nowych.</summary>
+    public static int AddTeamReports(IReadOnlyCollection<TeamReport> reports)
+    {
+        if (reports.Count == 0) return 0;
+        lock (Lock)
+        {
+            using var conn = Open();
+            using var tx = conn.BeginTransaction();
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT OR IGNORE INTO team_accepted (timestamp, admin, target) VALUES ($t, $a, $g)";
+            var pt = cmd.Parameters.Add("$t", SqliteType.Text);
+            var pa = cmd.Parameters.Add("$a", SqliteType.Text);
+            var pg = cmd.Parameters.Add("$g", SqliteType.Text);
+            int added = 0;
+            foreach (var r in reports)
+            {
+                pt.Value = r.Timestamp.ToString(TsFormat, CultureInfo.InvariantCulture);
+                pa.Value = r.Admin;
+                pg.Value = r.Target;
+                added += cmd.ExecuteNonQuery();
+            }
+            tx.Commit();
+            return added;
+        }
+    }
+
+    /// <summary>Przyjęte reporty całej administracji od podanej chwili.</summary>
+    public static List<TeamReport> LoadTeamReports(DateTime since)
+    {
+        var list = new List<TeamReport>();
+        lock (Lock)
+        {
+            using var conn = Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT timestamp, admin, target FROM team_accepted WHERE timestamp >= $s";
+            cmd.Parameters.AddWithValue("$s", since.ToString(TsFormat, CultureInfo.InvariantCulture));
+            using var rd = cmd.ExecuteReader();
+            while (rd.Read())
+            {
+                if (DateTime.TryParseExact(rd.GetString(0), TsFormat, CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var ts))
+                    list.Add(new TeamReport(ts, rd.GetString(1), rd.GetString(2)));
+            }
+        }
+        return list;
     }
 
     public static List<Report> LoadReports()
